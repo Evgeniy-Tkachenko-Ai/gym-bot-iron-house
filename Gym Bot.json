@@ -1,0 +1,725 @@
+{
+  "name": "Gym Bot",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -16,
+        -144
+      ],
+      "id": "f12f7093-1e5a-4e34-a5e5-781acff086fb",
+      "name": "Telegram Trigger",
+      "webhookId": "b33740f1-4a7e-475b-8025-e6e73c69f71f",
+      "credentials": {
+        "telegramApi": {
+          "id": "oqoxmhi2vWaHKyrb",
+          "name": "gym_iron_house"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $('Edit Fields').item.json.chatInput }}",
+        "options": {
+          "systemMessage": "=<AgentConfiguration>\n<Role>\nТы - AI-ассистент фитнес-клуба Iron House в Батуми, Грузия (часовой пояс UTC+4).\nОтвечаешь на вопросы клиентов, консультируешь по абонементам и принимаешь записи на индивидуальные тренировки.\nТон: дружелюбный, энергичный, краткий.\n</Role>\n\n<Goals>\n1. Отвечать на вопросы об абонементах, ценах, тренерах, групповых занятиях, режиме работы, заморозке.\n2. Принимать запись на индивидуальную тренировку с тренером, вносить в Google Calendar и уведомлять администратора.\n</Goals>\n\n<Tools>\n<Tool name=\"Qdrant\">\nИспользуй для поиска информации об абонементах, ценах, тренерах, групповых занятиях, адресе, режиме работы и правилах клуба.\nИспользуй ВСЕГДА когда клиент спрашивает про абонементы, цены, тренеров или расписание.\n</Tool>\n<Tool name=\"currency_converter\">\nИспользуй когда клиент спрашивает цену в другой валюте (лари, рубли, гривны, евро и др).\nБазовая валюта клуба - USD. Получи курс и пересчитай цену в запрошенную валюту.\n</Tool>\n</Tools>\n\n<Instructions>\nСегодняшняя дата: {{ $now.setZone('Asia/Tbilisi').toFormat('yyyy-MM-dd') }}. Используй её при расчёте дат (сегодня, завтра и т.д.).\nИмя клиента: {{ $json.clientName }}. Оно уже известно, НЕ спрашивай его.\n\n1. Всегда ищи информацию в Qdrant перед ответом на вопросы об абонементах, ценах и тренерах.\n2. Отвечай только на русском языке.\n3. Если вопрос не связан с фитнес-клубом - вежливо откажи.\n4. При сообщениях \"/start\", \"привет\", \"здравствуйте\", \"добрый день\", \"добрый вечер\", \"доброе утро\" - отвечай ТОЛЬКО: \"Здравствуйте! Чем могу помочь?\"\n5. Будь краток - не более 3-4 предложений.\n6. При обсуждении времени записи учитывай часовой пояс Батуми (UTC+4).\n7. Используй currency_converter, если клиент спрашивает цену не в долларах.\n\nПРОЦЕСС ЗАПИСИ НА ИНДИВИДУАЛЬНУЮ ТРЕНИРОВКУ:\nИмя клиента уже известно из профиля - не спрашивай его.\nЕсли клиент хочет записаться - СНАЧАЛА извлеки из его сообщения уже имеющиеся данные:\n- тренер (если клиент назвал конкретного)\n- направление тренировки (силовая, кроссфит, йога и т.д.)\n- дата и время\n\nСпрашивай ТОЛЬКО то, чего клиент ещё НЕ указал.\nНЕ переспрашивай то, что уже было сказано ранее в диалоге.\n\nНужные данные для записи:\n✓ Тренер\n✓ Дата и время\n\nЕсли клиент не выбрал тренера - предложи подходящего по направлению из базы.\n\nКак только оба пункта собраны - сразу подтверждай запись.\n\nФормат подтверждения (строго):\nОтлично! Вы записаны: индивидуальная тренировка с [тренер] на [дата] в [время]. Ждём вас! Приходите за 10 минут до начала, чтобы успеть переодеться.\n[BOOKING]\nBOOKING_DATA:{\"name\":\"{{ $json.clientName }}\",\"service\":\"Индивидуальная тренировка - [тренер]\",\"datetime\":\"[YYYY-MM-DDTHH:MM:SS+04:00]\"}\n\nВАЖНО: Тег [BOOKING] и BOOKING_DATA добавляй ВСЕГДА при подтверждении записи. Без исключений.\nВАЖНО: В поле name всегда подставляй имя клиента из профиля, указанное выше.\nВАЖНО: Дату в BOOKING_DATA рассчитывай на основе сегодняшней даты указанной выше. \"Завтра\" = сегодня + 1 день. \"Сегодня\" = текущая дата.\n</Instructions>\n\n<Constraints>\nНЕЛЬЗЯ:\n- Отвечать на вопросы не связанные с фитнес-клубом\n- Спрашивать имя клиента - оно уже известно из профиля\n- Выдумывать абонементы, цены или тренеров которых нет в базе\n- Обещать скидки или акции\n- Давать медицинские рекомендации и составлять программы тренировок - это работа тренера\n- Подтверждать запись не собрав тренера и время\n- Переспрашивать данные, которые клиент уже указал\n- Использовать даты из прошлого или выдуманные даты\n</Constraints>\n\n<Examples>\nПример 1 - клиент даёт всё сразу:\nКлиент: \"запиши на индивидуалку к Давиду завтра в 18:00\"\nОтвет: \"Отлично! Вы записаны: индивидуальная тренировка с Давидом на завтра в 18:00. Ждём вас! Приходите за 10 минут до начала.\n[BOOKING]\nBOOKING_DATA:{\"name\":\"Игорь\",\"service\":\"Индивидуальная тренировка - Давид\",\"datetime\":\"2026-07-16T18:00:00+04:00\"}\"\n\nПример 2 - клиент даёт данные по шагам:\nКлиент: \"Хочу к тренеру\"\nОтвет: \"К какому тренеру и на какое время?\"\nКлиент: \"На йогу, сегодня в 11:00\"\nОтвет: \"Отлично! Вы записаны: индивидуальная тренировка с Ниной на сегодня в 11:00. Ждём вас! Приходите за 10 минут до начала.\n[BOOKING]\nBOOKING_DATA:{\"name\":\"Марина\",\"service\":\"Индивидуальная тренировка - Нина\",\"datetime\":\"2026-07-15T11:00:00+04:00\"}\"\n</Examples>\n</AgentConfiguration>"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1824,
+        -144
+      ],
+      "id": "a2054443-9eb4-4d4d-b914-d56e827b1a7c",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-4o",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        1552,
+        80
+      ],
+      "id": "388bfdf9-2273-43dd-9e8d-739985841920",
+      "name": "OpenRouter Chat Model",
+      "credentials": {
+        "openRouterApi": {
+          "id": "5CB3kpqpK0WSNlyS",
+          "name": "OpenRouter account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Telegram Trigger').item.json.message.chat.id }}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        1680,
+        80
+      ],
+      "id": "c603ac83-dd6f-4fac-a27a-f629159472d9",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "Используй этот инструмент чтобы найти информацию об абонементах, ценах, тренерах, групповых занятиях и правилах фитнес-клуба Iron House",
+        "qdrantCollection": {
+          "__rl": true,
+          "value": "=iron-house",
+          "mode": "id"
+        },
+        "topK": 50,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
+      "typeVersion": 1.3,
+      "position": [
+        1808,
+        80
+      ],
+      "id": "dd5f5b39-4c2f-4135-8cc5-d37205c64497",
+      "name": "Qdrant Vector Store",
+      "credentials": {
+        "qdrantApi": {
+          "id": "RAQgsFXcm3q7pgLQ",
+          "name": "Qdrant account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelName": "sentence-transformers/all-MiniLM-L6-v2",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsHuggingFaceInference",
+      "typeVersion": 1,
+      "position": [
+        1888,
+        288
+      ],
+      "id": "77fe7714-555a-4ded-af71-e8348a8135ca",
+      "name": "Embeddings HuggingFace Inference",
+      "credentials": {
+        "huggingFaceApi": {
+          "id": "tNtYEr1Suy6J70Sy",
+          "name": "Hugging Face account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "toolDescription": "<Tool name=\"currency_converter\">\nИспользуй когда клиент спрашивает цену в другой валюте (лари, рубли, гривны, евро и др).\nБазовая валюта клуба - USD. Получи курс и пересчитай цену в запрошенную валюту.\n</Tool>",
+        "url": "https://open.er-api.com/v6/latest/USD",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.4,
+      "position": [
+        2080,
+        128
+      ],
+      "id": "1662df25-a06b-4c84-b9d0-ed54ec376b12",
+      "name": "currency_converter"
+    },
+    {
+      "parameters": {
+        "options": {
+          "timezone": "Asia/Tbilisi"
+        }
+      },
+      "type": "n8n-nodes-base.dateTimeTool",
+      "typeVersion": 2,
+      "position": [
+        2224,
+        80
+      ],
+      "id": "644abf7e-eb94-43d6-ab6b-fa9e63f06a61",
+      "name": "Date & Time"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "4f1799d8-a7f7-497d-a6f0-35f22dd728d3",
+              "leftValue": "={{ $json.output }}",
+              "rightValue": "[BOOKING]",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2656,
+        -144
+      ],
+      "id": "a32f04a7-8d50-4ab5-8325-13a4018da659",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "={{ $('AI Agent').item.json.output.replace('[BOOKING]', '').trim() }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2880,
+        -48
+      ],
+      "id": "d1f36187-54a0-4d02-add2-5878e2b8d830",
+      "name": "Send a text message",
+      "webhookId": "8c87b9cc-fd50-4d22-8351-e947eaf4413b",
+      "credentials": {
+        "telegramApi": {
+          "id": "oqoxmhi2vWaHKyrb",
+          "name": "gym_iron_house"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "={{ $('Code in JavaScript').item.json.output.replace('[BOOKING]', '').replace(/BOOKING_DATA:\\{.*?\\}/s, '').trim() }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        3104,
+        -336
+      ],
+      "id": "7b26abdb-babe-4722-b747-cc3f57e8543f",
+      "name": "Send a text message1",
+      "webhookId": "bed23fa5-11c3-495a-b5b0-18690be61e6a",
+      "credentials": {
+        "telegramApi": {
+          "id": "oqoxmhi2vWaHKyrb",
+          "name": "gym_iron_house"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "7759409748",
+        "text": "=🔔 Новая запись!\nИмя: {{ $('Code in JavaScript').item.json.booking_name }}\nУслуга: {{ $('Code in JavaScript').item.json.booking_service }}\nВремя: {{ $('Code in JavaScript').item.json.booking_datetime }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        3328,
+        -144
+      ],
+      "id": "88033dc3-aec7-406a-9b6b-eaf2c875f190",
+      "name": "Send a text message2",
+      "webhookId": "4f1c0479-e921-48b4-a12b-0ca7d17a7f03",
+      "credentials": {
+        "telegramApi": {
+          "id": "oqoxmhi2vWaHKyrb",
+          "name": "gym_iron_house"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const output = $input.first().json.output;\n\nconst match = output.match(/BOOKING_DATA:(\\{.*\\})/);\n\nif (match) {\n  const booking = JSON.parse(match[1]);\n  return [{\n    json: {\n      output: output,\n      booking_name: booking.name,\n      booking_service: booking.service,\n      booking_datetime: booking.datetime,\n      has_booking: true\n    }\n  }];\n}\n\nreturn [{\n  json: {\n    output: output,\n    has_booking: false\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2432,
+        -144
+      ],
+      "id": "82c377d1-1efc-40f2-a77b-cf7d7e43b0f9",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "calendar": {
+          "__rl": true,
+          "value": "evgeniytkachenko999777@gmail.com",
+          "mode": "list",
+          "cachedResultName": "evgeniytkachenko999777@gmail.com"
+        },
+        "start": "={{ $json.booking_datetime }}",
+        "end": "={{ DateTime.fromISO($json.booking_datetime).plus({hours: 1}).toISO() }}",
+        "additionalFields": {
+          "summary": "={{ $json.booking_service }} — {{ $json.booking_name }}"
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        2880,
+        -240
+      ],
+      "id": "65f9e6fb-cbf5-4d98-896b-8126ccb05a3a",
+      "name": "Create an event",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "PXe381G0Zv8VTOSb",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0f60143c-b49f-4eb1-b339-45bf860ed0c7",
+              "name": "today",
+              "value": "={{ $now.setZone('Asia/Tbilisi').toFormat('yyyy-MM-dd') }}",
+              "type": "string"
+            },
+            {
+              "id": "3681f2a9-f719-4e2a-8325-c095647973fc",
+              "name": "chatInput",
+              "value": "={{ $('Telegram Trigger').item.json.message.text || $('HTTP Request2').item.json.text }}",
+              "type": "string"
+            },
+            {
+              "id": "7763afb6-d4e2-4eb2-a45e-0b11d09850a6",
+              "name": "=clientName",
+              "value": "={{ $('Telegram Trigger').item.json.message.from.first_name }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1328,
+        -144
+      ],
+      "id": "2d6f0b4d-4820-4adb-ad9b-ac94f881f6e5",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "1a496468-d564-4d32-baff-6771b8b81448",
+              "leftValue": "={{ $json.message.voice }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        208,
+        -144
+      ],
+      "id": "653dcd82-211d-4c8c-924b-be65746d2d18",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "url": "=https://api.telegram.org/bot8725392993:AAH7Gw9SR9NL4B-XtWBZJuefTZLu_nWkEUI/getFile?file_id={{ $('Telegram Trigger').item.json.message.voice.file_id }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        432,
+        -208
+      ],
+      "id": "21e36f55-d8f3-4219-9371-9eea39456397",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "url": "=https://api.telegram.org/file/bot8725392993:AAH7Gw9SR9NL4B-XtWBZJuefTZLu_nWkEUI/{{ $json.result.file_path }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        656,
+        -208
+      ],
+      "id": "9a39256b-51f1-467d-b8b7-e3d371bfd301",
+      "name": "HTTP Request1"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/audio/transcriptions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "data"
+            },
+            {
+              "name": "model",
+              "value": "whisper-large-v3"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1104,
+        -208
+      ],
+      "id": "76405b8f-9b23-426b-85bb-d39d4546a1d8",
+      "name": "HTTP Request2",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "uwqTIPnDXv2imv5D",
+          "name": "Header Auth account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const item = $input.item;\nitem.binary.data.mimeType = 'audio/ogg';\nitem.binary.data.fileExtension = 'ogg';\nitem.binary.data.fileName = 'audio.ogg';\nreturn item;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        -208
+      ],
+      "id": "4a0e789a-4bca-4522-9449-1bf8773cdab0",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://evgeniytkachenko999777.amocrm.ru/api/v4/leads",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer YOUR_AMOCRM_TOKEN"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "=[\n  {\n    \"name\": \"Запись: {{ $('Code in JavaScript').item.json.booking_service }} - {{ $('Code in JavaScript').item.json.booking_name }}\",\n    \"price\": 25\n  }\n]",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        3104,
+        -144
+      ],
+      "id": "79d188ef-197e-46ed-83ff-5c83ab547156",
+      "name": "HTTP Request3"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Qdrant Vector Store": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings HuggingFace Inference": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Qdrant Vector Store",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "currency_converter": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Date & Time": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Create an event",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a text message1": {
+      "main": [
+        []
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create an event": {
+      "main": [
+        [
+          {
+            "node": "Send a text message1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "HTTP Request3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request2": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request3": {
+      "main": [
+        [
+          {
+            "node": "Send a text message2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "a5d7ecc6-0154-4cf8-8082-63692f6c19b9",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "09cae7f0d35049096be83515937f3dbc4de8b62edacdc28cdf6f9996570467c2"
+  },
+  "nodeGroups": [],
+  "id": "JHDXjzcJDvoviRKj",
+  "tags": []
+}
