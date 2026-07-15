@@ -27,6 +27,7 @@ RAG-бот в Telegram, который работает 24/7 без участи
 
 ## Как работает
 
+https://github.com/user-attachments/assets/0e78a543-ac09-423c-85f1-52b35bda788c
 
 
 ```
