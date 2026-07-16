@@ -371,7 +371,7 @@
     },
     {
       "parameters": {
-        "url": "=https://api.telegram.org/bot8725392993:AAH7Gw9SR9NL4B-XtWBZJuefTZLu_nWkEUI/getFile?file_id={{ $('Telegram Trigger').item.json.message.voice.file_id }}",
+        "url": "=https://api.telegram.org/botYOUR_TELEGRAM_BOT_TOKEN/getFile?file_id={{ $('Telegram Trigger').item.json.message.voice.file_id }}",
         "options": {}
       },
       "type": "n8n-nodes-base.httpRequest",
@@ -385,7 +385,7 @@
     },
     {
       "parameters": {
-        "url": "=https://api.telegram.org/file/bot8725392993:AAH7Gw9SR9NL4B-XtWBZJuefTZLu_nWkEUI/{{ $json.result.file_path }}",
+        "url": "=https://api.telegram.org/file/botYOUR_TELEGRAM_BOT_TOKEN/{{ $json.result.file_path }}",
         "options": {
           "response": {
             "response": {
